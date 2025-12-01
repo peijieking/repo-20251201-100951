@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>火箭发射与空间站对接演示</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: white;
+            overflow: hidden;
+        }
+
+        #container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 12px 20px;
+            border-radius: 10px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn {
+            padding: 8px 16px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            background: #555;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        #view-controls {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .view-btn {
+            padding: 10px 20px;
+            background: linear-gradient(45deg, #f093fb, #f5576c);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .view-btn:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 15px rgba(245, 87, 108, 0.5);
+        }
+
+        .view-btn.active {
+            background: linear-gradient(45deg, #4facfe, #00f2fe);
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.5);
+        }
+
+        #info-panel {
+            position: absolute;
+            top: 30px;
+            left: 30px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 20px;
+            border-radius: 15px;
+            max-width: 350px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        #info-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #4facfe;
+        }
+
+        #info-content {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #ccc;
+        }
+
+        #progress-container {
+            margin-left: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #progress-bar {
+            width: 200px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+            position: relative;
+            cursor: pointer;
+        }
+
+        #progress-fill {
+            height: 100%;
+            background: linear-gradient(45deg, #4facfe, #00f2fe);
+            border-radius: 3px;
+            width: 0%;
+            transition: width 0.1s ease;
+        }
+
+        #progress-handle {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 12px;
+            height: 12px;
+            background: #4facfe;
+            border-radius: 50%;
+            cursor: grab;
+            box-shadow: 0 2px 8px rgba(79, 172, 254, 0.5);
+        }
+
+        #progress-handle:active {
+            cursor: grabbing;
+        }
+
+        #progress-text {
+            font-size: 12px;
+            color: #4facfe;
+            font-weight: 600;
+            min-width: 35px;
+        }
+
+        @media (max-width: 768px) {
+            #controls {
+                flex-wrap: wrap;
+                padding: 15px 20px;
+            }
+
+            .btn {
+                padding: 10px 20px;
+                font-size: 13px;
+            }
+
+            #info-panel {
+                max-width: 280px;
+                padding: 15px;
+            }
+
+            #info-title {
+                font-size: 16px;
+            }
+
+            #info-content {
+                font-size: 13px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <canvas id="canvas"></canvas>
+        
+        <div id="info-panel">
+            <div id="info-title">准备开始</div>
+            <div id="info-content">点击"开始"按钮启动火箭发射动画，观察火箭从发射到与空间站对接的全过程。</div>
+        </div>
+
+        <div id="view-controls">
+            <button class="view-btn active" onclick="changeView('default')">默认视角</button>
+            <button class="view-btn" onclick="changeView('rocket')">火箭视角</button>
+            <button class="view-btn" onclick="changeView('station')">空间站视角</button>
+            <button class="view-btn" onclick="changeView('top')">俯视视角</button>
+        </div>
+
+        <div id="controls">
+            <button class="btn" id="startBtn" onclick="startAnimation()">开始</button>
+            <button class="btn" id="pauseBtn" onclick="pauseAnimation()" disabled>暂停</button>
+            <button class="btn" id="resetBtn" onclick="resetAnimation()">回放</button>
+            <div id="progress-container">
+                <div id="progress-bar">
+                    <div id="progress-fill"></div>
+                    <div id="progress-handle"></div>
+                </div>
+                <div id="progress-text">0%</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        let scene, camera, renderer, controls;
+        let rocket, station, earth, atmosphere;
+        let animationState = 'idle'; // idle, playing, paused
+        let animationTime = 0;
+        let rocketPosition = { x: 0, y: 0, z: 0 };
+        let rocketRotation = { x: 0, y: 0, z: 0 };
+        let dockingProgress = 0;
+        let currentView = 'default';
+        let isDragging = false;
+
+        const stages = [
+            { time: 0, title: '准备开始', content: '点击"开始"按钮启动火箭发射动画，观察火箭从发射到与空间站对接的全过程。' },
+            { time: 1, title: '点火发射', content: '火箭发动机点火，产生巨大的推力。根据牛顿第三定律，向下喷射的高温燃气对火箭产生向上的反作用力，使火箭离开发射台。' },
+            { time: 3, title: '加速上升', content: '火箭持续加速，速度越来越快。此时火箭的动能和重力势能都在增加，燃料的化学能转化为机械能。' },
+            { time: 6, title: '穿越大气层', content: '火箭进入大气层上部，与空气摩擦产生高温。火箭外壳的隔热材料可以保护火箭内部结构不受高温损坏。' },
+            { time: 10, title: '一级分离', content: '一级火箭燃料耗尽，与主体分离。此时火箭已经达到较高的速度和高度，二级火箭开始工作。' },
+            { time: 15, title: '进入轨道', content: '火箭达到第一宇宙速度（约7.9km/s），进入绕地球运行的轨道。此时火箭所受的地球引力提供向心力，使火箭做匀速圆周运动。' },
+            { time: 20, title: '对接准备', content: '火箭调整姿态，向空间站靠近。此时需要精确控制火箭的速度和方向，以确保安全对接。' },
+            { time: 25, title: '成功对接', content: '火箭与空间站成功对接，形成一个整体。此时两者的速度和轨道完全一致，实现了完美的机械连接。' }
+        ];
+
+        function init() {
+            // 创建场景
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x000011);
+
+            // 创建相机
+            camera = new THREE.PerspectiveCamera(
+                75,
+                window.innerWidth / window.innerHeight,
+                0.1,
+                10000
+            );
+            camera.position.set(0, 50, 200);
+
+            // 创建渲染器
+            renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas'), antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+
+            // 添加轨道控制
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+
+            // 添加光源
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+            directionalLight.position.set(100, 100, 100);
+            directionalLight.castShadow = true;
+            scene.add(directionalLight);
+
+            // 创建地球
+            createEarth();
+
+            // 创建大气层
+            createAtmosphere();
+
+            // 创建火箭
+            createRocket();
+
+            // 创建空间站
+            createStation();
+
+            // 添加星空背景
+            createStars();
+
+            // 初始化进度条
+            initProgressBar();
+
+            // 窗口大小调整
+            window.addEventListener('resize', onWindowResize, false);
+
+            // 开始动画循环
+            animate();
+        }
+
+        function createEarth() {
+            const geometry = new THREE.SphereGeometry(30, 32, 32);
+            const textureLoader = new THREE.TextureLoader();
+            const texture = textureLoader.load('https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg');
+            const material = new THREE.MeshPhongMaterial({ map: texture });
+            earth = new THREE.Mesh(geometry, material);
+            scene.add(earth);
+        }
+
+        function createAtmosphere() {
+            const geometry = new THREE.SphereGeometry(32, 32, 32);
+            const material = new THREE.MeshBasicMaterial({ 
+                color: 0x4a9eff, 
+                transparent: true, 
+                opacity: 0.3 
+            });
+            atmosphere = new THREE.Mesh(geometry, material);
+            scene.add(atmosphere);
+        }
+
+        function createRocket() {
+            rocket = new THREE.Group();
+
+            // 火箭主体
+            const bodyGeometry = new THREE.CylinderGeometry(0.8, 1.2, 8, 8);
+            const bodyMaterial = new THREE.MeshPhongMaterial({ color: 0xff4444 });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 4;
+            body.castShadow = true;
+            rocket.add(body);
+
+            // 火箭头部
+            const noseGeometry = new THREE.ConeGeometry(1.2, 3, 8);
+            const noseMaterial = new THREE.MeshPhongMaterial({ color: 0xff6666 });
+            const nose = new THREE.Mesh(noseGeometry, noseMaterial);
+            nose.position.y = 9.5;
+            nose.castShadow = true;
+            rocket.add(nose);
+
+            // 火箭尾翼
+            for (let i = 0; i < 4; i++) {
+                const finGeometry = new THREE.BoxGeometry(0.4, 2.5, 3);
+                const finMaterial = new THREE.MeshPhongMaterial({ color: 0xaa3333 });
+                const fin = new THREE.Mesh(finGeometry, finMaterial);
+                fin.position.set(
+                    Math.cos(i * Math.PI / 2) * 1.2,
+                    2,
+                    Math.sin(i * Math.PI / 2) * 1.2
+                );
+                fin.rotation.y = i * Math.PI / 2;
+                fin.castShadow = true;
+                rocket.add(fin);
+            }
+
+            rocket.position.set(0, 0, 0);
+            scene.add(rocket);
+        }
+
+        function createStation() {
+            station = new THREE.Group();
+
+            // 空间站主体
+            const mainGeometry = new THREE.CylinderGeometry(3, 3, 1, 16);
+            const mainMaterial = new THREE.MeshPhongMaterial({ color: 0x4488ff });
+            const main = new THREE.Mesh(mainGeometry, mainMaterial);
+            main.rotation.z = Math.PI / 2;
+            main.castShadow = true;
+            station.add(main);
+
+            // 空间站太阳能板
+            for (let i = 0; i < 4; i++) {
+                const panelGeometry = new THREE.BoxGeometry(8, 0.2, 2.5);
+                const panelMaterial = new THREE.MeshPhongMaterial({ color: 0x22aa22 });
+                const panel = new THREE.Mesh(panelGeometry, panelMaterial);
+                panel.position.set(
+                    Math.cos(i * Math.PI / 2) * 5,
+                    0,
+                    Math.sin(i * Math.PI / 2) * 5
+                );
+                panel.rotation.y = i * Math.PI / 2;
+                panel.castShadow = true;
+                station.add(panel);
+            }
+
+            station.position.set(0, 100, 0);
+            scene.add(station);
+        }
+
+        function createStars() {
+            const starsGeometry = new THREE.BufferGeometry();
+            const starsMaterial = new THREE.PointsMaterial({ 
+                color: 0xffffff, 
+                size: 0.5 
+            });
+
+            const starsVertices = [];
+            for (let i = 0; i < 10000; i++) {
+                const x = (Math.random() - 0.5) * 2000;
+                const y = (Math.random() - 0.5) * 2000;
+                const z = (Math.random() - 0.5) * 2000;
+                starsVertices.push(x, y, z);
+            }
+
+            starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
+            const stars = new THREE.Points(starsGeometry, starsMaterial);
+            scene.add(stars);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // 地球自转
+            earth.rotation.y += 0.001;
+            atmosphere.rotation.y += 0.001;
+
+            // 空间站轨道运动
+            station.position.x = Math.cos(Date.now() * 0.0001) * 100;
+            station.position.z = Math.sin(Date.now() * 0.0001) * 100;
+            station.rotation.y += 0.002;
+
+            // 动画逻辑
+            if (animationState === 'playing') {
+                animationTime += 0.016;
+                updateAnimation();
+                updateProgress();
+                updateInfo();
+            }
+
+            // 视角控制
+            updateView();
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function updateAnimation() {
+            // 火箭发射阶段 (0-10秒)
+            if (animationTime < 10) {
+                const progress = animationTime / 10;
+                rocketPosition.y = progress * 120;
+                rocketPosition.x = Math.sin(progress * Math.PI / 2) * 30;
+                rocketRotation.z = -Math.sin(progress * Math.PI / 2) * Math.PI / 4;
+            }
+            // 轨道调整阶段 (10-20秒)
+            else if (animationTime < 20) {
+                const progress = (animationTime - 10) / 10;
+                rocketPosition.x = 30 + Math.sin(progress * Math.PI) * 60;
+                rocketPosition.y = 120;
+                rocketPosition.z = Math.sin(progress * Math.PI) * 60;
+                rocketRotation.z = 0;
+                rocketRotation.y = progress * Math.PI * 2;
+            }
+            // 对接阶段 (20-25秒)
+            else if (animationTime < 25) {
+                const progress = (animationTime - 20) / 5;
+                dockingProgress = progress;
+                
+                const stationX = Math.cos(Date.now() * 0.0001) * 100;
+                const stationZ = Math.sin(Date.now() * 0.0001) * 100;
+                
+                rocketPosition.x = stationX + (30 - progress * 30);
+                rocketPosition.y = 120;
+                rocketPosition.z = stationZ;
+                
+                rocketRotation.y = Math.atan2(stationZ, stationX) + Math.PI;
+            }
+            // 对接完成 (25秒以上)
+            else {
+                const stationX = Math.cos(Date.now() * 0.0001) * 100;
+                const stationZ = Math.sin(Date.now() * 0.0001) * 100;
+                
+                rocketPosition.x = stationX;
+                rocketPosition.y = 120;
+                rocketPosition.z = stationZ;
+                
+                rocketRotation.y = Math.atan2(stationZ, stationX) + Math.PI;
+            }
+
+            rocket.position.set(rocketPosition.x, rocketPosition.y, rocketPosition.z);
+            rocket.rotation.set(0, rocketRotation.y, rocketRotation.z);
+        }
+
+        function updateProgress() {
+            const progress = Math.min((animationTime / 25) * 100, 100);
+            document.getElementById('progress-fill').style.width = progress + '%';
+            document.getElementById('progress-handle').style.left = progress + '%';
+            document.getElementById('progress-text').textContent = Math.round(progress) + '%';
+        }
+
+        function initProgressBar() {
+            const progressBar = document.getElementById('progress-bar');
+            const progressHandle = document.getElementById('progress-handle');
+
+            // 点击进度条跳转
+            progressBar.addEventListener('click', function(e) {
+                const rect = this.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const percentage = (x / rect.width) * 100;
+                setAnimationProgress(percentage);
+            });
+
+            // 拖拽进度条
+            progressHandle.addEventListener('mousedown', function(e) {
+                isDragging = true;
+                e.preventDefault();
+            });
+
+            document.addEventListener('mousemove', function(e) {
+                if (isDragging) {
+                    const rect = progressBar.getBoundingClientRect();
+                    let x = e.clientX - rect.left;
+                    x = Math.max(0, Math.min(x, rect.width));
+                    const percentage = (x / rect.width) * 100;
+                    setAnimationProgress(percentage);
+                }
+            });
+
+            document.addEventListener('mouseup', function() {
+                isDragging = false;
+            });
+        }
+
+        function setAnimationProgress(percentage) {
+            animationTime = (percentage / 100) * 25;
+            updateAnimation();
+            updateProgress();
+            updateInfo();
+        }
+
+        function updateInfo() {
+            for (let i = stages.length - 1; i >= 0; i--) {
+                if (animationTime >= stages[i].time) {
+                    document.getElementById('info-title').textContent = stages[i].title;
+                    document.getElementById('info-content').textContent = stages[i].content;
+                    break;
+                }
+            }
+        }
+
+        function updateView() {
+            switch (currentView) {
+                case 'default':
+                    camera.position.set(0, 50, 200);
+                    controls.target.set(0, 100, 0);
+                    break;
+                case 'rocket':
+                    camera.position.set(
+                        rocketPosition.x + 20,
+                        rocketPosition.y + 10,
+                        rocketPosition.z + 20
+                    );
+                    controls.target.set(rocketPosition.x, rocketPosition.y, rocketPosition.z);
+                    break;
+                case 'station':
+                    camera.position.set(
+                        station.position.x + 50,
+                        station.position.y + 30,
+                        station.position.z + 50
+                    );
+                    controls.target.set(station.position.x, station.position.y, station.position.z);
+                    break;
+                case 'top':
+                    camera.position.set(0, 300, 0);
+                    controls.target.set(0, 150, 0);
+                    break;
+            }
+        }
+
+        function startAnimation() {
+            animationState = 'playing';
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('pauseBtn').disabled = false;
+        }
+
+        function pauseAnimation() {
+            animationState = 'paused';
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('pauseBtn').disabled = true;
+        }
+
+        function resetAnimation() {
+            animationState = 'idle';
+            animationTime = 0;
+            dockingProgress = 0;
+            rocketPosition = { x: 0, y: 0, z: 0 };
+            rocketRotation = { x: 0, y: 0, z: 0 };
+            rocket.position.set(0, 0, 0);
+            rocket.rotation.set(0, 0, 0);
+            
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('pauseBtn').disabled = true;
+            document.getElementById('progress').textContent = '0%';
+            document.getElementById('info-title').textContent = stages[0].title;
+            document.getElementById('info-content').textContent = stages[0].content;
+        }
+
+        function changeView(view) {
+            currentView = view;
+            
+            // 更新按钮状态
+            const viewBtns = document.querySelectorAll('.view-btn');
+            viewBtns.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // 初始化场景
+        init();
+    </script>
+</body>
+</html>
